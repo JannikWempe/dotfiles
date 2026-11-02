@@ -112,7 +112,7 @@ up() {
   fi
 
   _step "Upgrading mise tools"
-  mise upgrade
+  mise upgrade --global
 
   # Keep last: restarts the shell when there are updates
   _step "Updating oh-my-zsh"
