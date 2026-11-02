@@ -45,3 +45,7 @@ Session.vim
 *.egg
 *.deb
 *.rpm
+
+# Local overrides
+mise.local.toml
+**/.claude/settings.local.json
