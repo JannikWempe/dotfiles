@@ -1,8 +1,11 @@
 # ---------------------------------
 # Common aliases
+# Shared by zsh (macOS) and bash (Linux): keep it POSIX-ish, no zsh-only syntax.
+# On Omarchy this is sourced after Omarchy's own aliases, so these win
+# (e.g. `c` and `h` mean opencode/herdr in Omarchy, clear/history here).
 # ---------------------------------
 
-alias reload='exec zsh'
+alias reload='exec "$SHELL"'
 
 alias s='sudo $1'
 alias c='clear'
@@ -11,7 +14,11 @@ alias 'help=man'
 alias 'h=history'
 alias 'hs=history | grep -i'
 #copy output of last command to clipboard
-alias cl='fc -e -|pbcopy'
+if command -v pbcopy >/dev/null 2>&1; then
+  alias cl='fc -e - | pbcopy'
+elif command -v wl-copy >/dev/null 2>&1; then
+  alias cl='fc -e - | wl-copy'
+fi
 
 alias grep='grep --color=auto'
 
@@ -31,7 +38,7 @@ else
 fi
 
 if [ -x "$(command -v bat)" ]; then
-  unalias -m 'cat'
+  unalias cat 2>/dev/null
   alias cat='bat -pp --theme="Nord"'
 fi
 
@@ -79,9 +86,18 @@ alias g='git'
 # Updates
 # ---------------------------------
 export HOMEBREW_NO_ASK=1
-# Update everything at once: brew (macOS) or apt (Linux), then mise and oh-my-zsh
+# Update everything at once: brew (macOS), omarchy (Omarchy) or apt (Linux),
+# then mise and oh-my-zsh
 up() {
-  _step() { echo "\n\033[1;34m==> $1\033[0m"; }
+  _step() { printf '\n\033[1;34m==> %s\033[0m\n' "$1"; }
+
+  if command -v omarchy-update >/dev/null 2>&1; then
+    # Snapshot, packages, migrations, AUR, firmware hooks and mise tools in one go.
+    # Never run pacman -Syu directly on Omarchy.
+    _step "Updating Omarchy"
+    omarchy-update
+    return
+  fi
 
   if [[ "$OSTYPE" == darwin* ]]; then
     _step "Updating Homebrew"
@@ -115,8 +131,10 @@ up() {
   mise upgrade --global
 
   # Keep last: restarts the shell when there are updates
-  _step "Updating oh-my-zsh"
-  omz update
+  if type omz >/dev/null 2>&1; then
+    _step "Updating oh-my-zsh"
+    omz update
+  fi
 }
 
 

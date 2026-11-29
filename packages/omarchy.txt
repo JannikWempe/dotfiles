@@ -1,0 +1,36 @@
+# Packages added on top of Omarchy's defaults (Arch repos + Omarchy repo).
+# Installed by setup/omarchy.sh via omarchy-pkg-add (idempotent, --needed).
+# Omarchy already ships: eza bat fd ripgrep fzf zoxide starship lazygit btop
+# tmux herdr nvim jq docker tree-sitter-cli wl-clipboard mise-bin ...
+# Don't remove Omarchy's own packages here; use `omarchy-pkg-drop` by hand.
+
+# Coding
+git-delta
+git-filter-repo
+github-cli
+lazydocker
+ast-grep
+yazi
+direnv
+
+# CLI tools
+httpie
+yq
+tree
+tealdeer
+7zip
+lsof
+mkcert
+poppler
+
+# AWS
+aws-cli-v2
+
+# Security
+1password
+1password-cli
+yubikey-manager
+
+# Apps
+ghostty
+tailscale

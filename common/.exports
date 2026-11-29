@@ -47,8 +47,8 @@ _fzf_compgen_path() {
 _fzf_compgen_path_dir() {
   eval "$FZF_DEFAULT_COMMAND --type d" . "$1"
 }
-# add git fzf shortcuts (e.g. <ctrl-g><ctrl-b> for git branches)
-source ~/fzf-git.sh/fzf-git.sh
+# add git fzf shortcuts (e.g. <ctrl-g><ctrl-b> for git branches); cloned by setup/*.sh
+[ -f ~/fzf-git.sh/fzf-git.sh ] && source ~/fzf-git.sh/fzf-git.sh
 
 # Ensure that GPG works with TTY
 export GPG_TTY=$(tty)

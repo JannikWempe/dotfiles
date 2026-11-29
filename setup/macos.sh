@@ -1,70 +1,58 @@
 #!/bin/bash
 
-PROMPT='[bootstrap]'
-source .exports
+# Set up a Mac: Homebrew + Brewfile, oh-my-zsh, dotfile links, mise tools.
+# Safe to rerun. System defaults are separate: ./setup/macos-defaults.sh
 
-# Initialize a few things
-init () {
-	echo "$PROMPT Making a Projects folder in $PATH_TO_PROJECTS if it doesn't already exist"
-	mkdir -p "$PATH_TO_PROJECTS"
+set -e
+
+PROMPT='[macos-setup]'
+DOTFILES="$(cd "$(dirname "$0")/.." && pwd -P)"
+
+# ---------------------------------------------
+# Homebrew
+# ---------------------------------------------
+
+if ! command -v brew &>/dev/null; then
+	echo "$PROMPT Installing Homebrew"
+	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+	eval "$(/opt/homebrew/bin/brew shellenv)"
+fi
+
+brew update
+brew upgrade
+brew bundle --file="$DOTFILES/packages/Brewfile"
+
+# ---------------------------------------------
+# zsh: oh-my-zsh + plugins (zsh is already the macOS default shell)
+# ---------------------------------------------
+
+if [ ! -d ~/.oh-my-zsh ]; then
+	RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+fi
+ZSH_CUSTOM="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
+clone_if_missing () {
+	[ -d "$2/.git" ] || git clone --depth=1 "$1" "$2"
 }
+clone_if_missing https://github.com/romkatv/powerlevel10k.git "$ZSH_CUSTOM/themes/powerlevel10k"
+clone_if_missing https://github.com/zsh-users/zsh-syntax-highlighting.git "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting"
+clone_if_missing https://github.com/zsh-users/zsh-completions.git "$ZSH_CUSTOM/plugins/zsh-completions"
+# Sourced by .exports
+clone_if_missing https://github.com/junegunn/fzf-git.sh.git ~/fzf-git.sh
 
-# TODO : Delete symlinks to deleted files
-# Is this where rsync shines?
-# TODO - add support for -f and --force
-link () {
-	echo "$PROMPT This utility will symlink the files in this repo to the home directory"
-	echo "$PROMPT Proceed? (y/n)"
-	read resp
-	# TODO - regex here?
-	if [ "$resp" = 'y' -o "$resp" = 'Y' ] ; then
-		for file in $( ls -A | grep -vE '\.exclude*|\.git$|\.gitignore|.*.md' ) ; do
-			ln -sv "$PWD/$file" "$HOME"
-		done
-		# TODO: source files here?
-		echo "$PROMPT Symlinking complete"
-	else
-		echo "$PROMPT Symlinking cancelled by user"
-		return 1
-	fi
-}
+# ---------------------------------------------
+# Dotfiles
+# ---------------------------------------------
 
-install_tools () {
-	if [ $( echo "$OSTYPE" | grep 'darwin' ) ] ; then
-		echo "$PROMPT Detected macOS"
-		echo "$PROMPT This utility will install useful utilities using Homebrew"
-		echo "$PROMPT Proceed? (y/n)"
-		read resp
-		# TODO - regex here?
-		if [ "$resp" = 'y' -o "$resp" = 'Y' ] ; then
-			echo "$PROMPT Installing useful stuff using brew. This may take a while..."
-			sh brew.exclude.sh
-			echo "$PROMPT Finished Homebrew installations"
-			echo "$PROMPT If this is an initial macOS setup you might want to run ~/.macos"
-		else
-			echo "$PROMPT Homebrew installation cancelled by user"
-		fi
-	else
-		echo "$PROMPT Skipping installations using Homebrew because MacOS was not detected..."
-	fi
+"$DOTFILES/dotfiles" link
 
-	if [ $( echo "$OSTYPE" | grep 'linux-gnu' ) ] ; then
-		echo "$PROMPT Detected Linux"
-		echo "$PROMPT This utility will install useful utilities using apt (this has been tested on Debian buster)"
-		echo "$PROMPT Proceed? (y/n)"
-		read resp
-		# TODO - regex here?
-		if [ "$resp" = 'y' -o "$resp" = 'Y' ] ; then
-			echo "$PROMPT Installing useful stuff using apt. This may take a while..."
-			sudo bash linux.exclude.sh
-		else
-			echo "$PROMPT Apt installation cancelled by user"
-		fi
-	else
-		echo "$PROMPT Skipping installations using apt because Debian/Linux was not detected..."
-	fi
-}
+# tmux plugin manager + plugins from tmux.conf
+TPM=~/.config/tmux/plugins/tpm
+[ -f "$TPM/tpm" ] || git clone --depth=1 https://github.com/tmux-plugins/tpm "$TPM"
+"$TPM/bin/install_plugins" || echo "$PROMPT tmux plugin install failed, press prefix + I inside tmux instead"
 
-init
-link
-install_tools
+# Languages (node, rust, go, ...) via mise — see common/.config/mise/config.toml
+mise install
+
+brew cleanup
+
+echo "$PROMPT Done. For macOS system defaults run ./setup/macos-defaults.sh"

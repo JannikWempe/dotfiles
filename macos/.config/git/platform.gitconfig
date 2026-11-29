@@ -1,0 +1,13 @@
+# Included from ~/.config/git/config on macOS.
+
+[user]
+	# list keys by running `gpg --list-secret-keys --keyid-format LONG`
+	signingkey = 4C393C1D51A7FF9B # jannik@wempe.dev key
+
+[credential]
+	# helper = cache --timeout=600
+	helper = osxkeychain
+
+[commit]
+	# sign commits by default
+	gpgsign = true

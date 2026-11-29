@@ -1,0 +1,15 @@
+# Included from ~/.config/git/config on Omarchy.
+
+# HTTPS credentials via the GitHub CLI (run `gh auth login` once)
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !gh auth git-credential
+
+# Commit signing: import the key (gpg --import) and uncomment
+# [user]
+# 	signingkey = 4C393C1D51A7FF9B
+# [commit]
+# 	gpgsign = true

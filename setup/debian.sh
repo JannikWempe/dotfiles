@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 
 # Set up a Debian/Ubuntu (server) machine with my tools and dotfiles.
-# Run with sudo from the cloned repo: user-level bits (mise, oh-my-zsh, links,
-# docker group) go to the invoking user.
+# Run with sudo from the cloned repo: user-level bits (mise, links, docker
+# group) go to the invoking user. Shell: bash (dotfiles/linux/.bashrc).
 #
-#   sudo ./linux.exclude.sh            # tools, docker, shell, dotfiles
-#   sudo ./linux.exclude.sh --harden   # + ufw, fail2ban, unattended-upgrades
+#   sudo ./setup/debian.sh            # tools, docker, shell, dotfiles
+#   sudo ./setup/debian.sh --harden   # + ufw, fail2ban, unattended-upgrades
 #
 # Idempotent: if a step fails, fix it and simply rerun.
 
@@ -25,7 +25,7 @@ case "$1" in
 	*) echo "$PROMPT Unknown option '$1'. Usage: sudo $0 [--harden]"; exit 1 ;;
 esac
 
-DOTFILES="$(cd "$(dirname "$0")" && pwd)"
+DOTFILES="$(cd "$(dirname "$0")/.." && pwd -P)"
 
 # Real user for user-level installs when run via sudo
 TARGET_USER="${SUDO_USER:-root}"
@@ -56,10 +56,10 @@ apt upgrade -y
 
 echo "$PROMPT Installing CLI tools"
 
-# sudo/curl also needed by the mise and oh-my-zsh installers below.
+# sudo/curl also needed by the mise installer below.
 # build-essential/unzip: mise builds (python, rust) and LazyVim treesitter parsers
 apt install -y sudo git vim httpie tree curl ca-certificates gnupg jq \
-	zsh tmux fzf fd-find ripgrep bat zoxide eza git-delta gh btop \
+	bash-completion tmux fzf fd-find ripgrep bat zoxide eza git-delta gh btop \
 	unzip build-essential
 
 # Debian/Ubuntu ship fd and bat under different names
@@ -127,39 +127,17 @@ docker version
 
 echo "$PROMPT Linking dotfiles"
 
-# .gitconfig is left out on purpose: it contains macOS-only credential helpers
-# and GPG signing. .local/.macos are macOS-only.
-for file in .zshrc .p10k.zsh .exports .functions .aliases .vimrc .vimrc.shared .gitignore_global .editorconfig; do
-	src="$DOTFILES/$file"
-	target="$TARGET_HOME/$file"
-	if [ "$(readlink "$target")" = "$src" ]; then
-		continue
-	fi
-	if [ -e "$target" ] || [ -L "$target" ]; then
-		if [ -e "$target.bak" ] || [ -L "$target.bak" ]; then
-			echo "$PROMPT $target and $target.bak exist, not linking $file"
-			continue
-		fi
-		as_user mv -v "$target" "$target.bak"
-	fi
-	as_user ln -sv "$src" "$target"
-done
-
-as_user "$DOTFILES/link-config.exclude.sh" nvim tmux lazygit mise btop yazi
+# Layers common + linux; existing files are kept as *.bak.<timestamp>
+as_user "$DOTFILES/dotfiles" link || echo "$PROMPT Linking finished with warnings, see above"
 
 # ---------------------------------------------
-# Shell: zsh + oh-my-zsh (required by .zshrc)
+# Shell: bash (dotfiles/linux/.bashrc)
 # ---------------------------------------------
 
-echo "$PROMPT Setting up zsh"
-
-if [ ! -d "$TARGET_HOME/.oh-my-zsh" ]; then
-	as_user sh -c 'RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"'
+if [ "$(getent passwd "$TARGET_USER" | cut -d: -f7)" != "$(command -v bash)" ]; then
+	chsh -s "$(command -v bash)" "$TARGET_USER"
 fi
-ZSH_CUSTOM="$TARGET_HOME/.oh-my-zsh/custom"
-clone_if_missing https://github.com/romkatv/powerlevel10k.git "$ZSH_CUSTOM/themes/powerlevel10k"
-clone_if_missing https://github.com/zsh-users/zsh-syntax-highlighting.git "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting"
-clone_if_missing https://github.com/zsh-users/zsh-completions.git "$ZSH_CUSTOM/plugins/zsh-completions"
+
 # Sourced by .exports
 clone_if_missing https://github.com/junegunn/fzf-git.sh.git "$TARGET_HOME/fzf-git.sh"
 
@@ -168,15 +146,13 @@ TPM="$TARGET_HOME/.config/tmux/plugins/tpm"
 [ -f "$TPM/tpm" ] || as_user git clone --depth=1 https://github.com/tmux-plugins/tpm "$TPM"
 as_user "$TPM/bin/install_plugins" || echo "$PROMPT tmux plugin install failed, press prefix + I inside tmux instead"
 
-chsh -s "$(command -v zsh)" "$TARGET_USER"
-
 # ---------------------------------------------
 # Programming Languages and Tools via mise
 # ---------------------------------------------
 
 echo "$PROMPT Installing mise tools (this may take a while)"
 
-# Runtimes come from .config/mise/config.toml (shared with macOS).
+# Runtimes come from common/.config/mise/config.toml (shared with macOS).
 # Tools that macOS gets from the Brewfile go into the gitignored, machine-local
 # config.local.toml; apt's versions are too old or missing.
 [ -x "$MISE" ] || as_user sh -c 'curl -fsSL https://mise.run | sh'
@@ -212,9 +188,7 @@ apt clean
 cat <<EOF
 
 $PROMPT Done. Remaining manual steps:
-  - Log out and back in (zsh as default shell, docker group membership)
-  - Set up git: copy what you need from $DOTFILES/.gitconfig to ~/.gitconfig
-    (osxkeychain/homebrew paths and GPG signing won't work here)
-  - gh auth login
+  - Log out and back in (bash as login shell, docker group membership)
+  - gh auth login (git uses gh for GitHub credentials)
   - Open nvim once to let LazyVim install its plugins
 EOF
