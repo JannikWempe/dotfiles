@@ -1,0 +1,5 @@
+# Coding agents installed on Omarchy through `omarchy install ai cli <agent>`
+# (component: agents). Pi comes with Omarchy. Names: omarchy-install-ai-cli --help
+claude
+codex
+opencode

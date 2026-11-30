@@ -1,4 +1,4 @@
-# ~/.bashrc for Debian/Ubuntu servers (dotfiles/linux)
+# ~/.bashrc for Debian/Ubuntu servers (dotfiles/debian)
 
 # Tools installed per user (mise, uv, ...); also needed by non-interactive shells
 export PATH="$HOME/.local/bin:$PATH"

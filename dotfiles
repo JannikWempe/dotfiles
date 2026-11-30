@@ -1,427 +1,147 @@
 #!/bin/bash
 
-# Link dotfile layers into $HOME and keep an eye on them.
-#
-# A layer is a directory that mirrors $HOME (common/, macos/, omarchy/, linux/,
-# hosts/<hostname>/). Files are symlinked one by one, so directories that apps
-# or Omarchy also write to (~/.config/hypr, ~/.config/omarchy, ~/.config/tmux)
-# stay real directories and their runtime files never land in this repo. Only
-# the directories in FOLD_DIRS are linked as a whole.
-#
-# Must stay compatible with macOS's /bin/bash 3.2.
+# dotfiles: set up, update and check this machine from this repo.
+# Runs on macOS (/bin/bash 3.2), Omarchy and Debian/Ubuntu. See README.md.
 
 set -u
 
-DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles"
-# Where Omarchy keeps the defaults it seeds new users with (overridable for tests)
-SKEL="${DOTFILES_SKEL:-/etc/skel}"
-PROMPT='[dotfiles]'
+# Resolve symlinks (~/.local/bin/dotfiles links here) to find the repo.
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do
+	dir="$(cd "$(dirname "$self")" && pwd -P)"
+	self="$(readlink "$self")"
+	case "$self" in
+		/*) ;;
+		*) self="$dir/$self" ;;
+	esac
+done
+DOTFILES="$(cd "$(dirname "$self")" && pwd -P)"
+unset self dir
 
-# Linked as a whole: the app owns the full tree and writes files we want tracked
-# (lazy-lock.json, yazi's package.toml/flavors).
-FOLD_DIRS=".config/nvim .config/yazi"
-
-# Never linked.
-SKIP_NAMES=".DS_Store"
-
-DRY_RUN=false
-ISSUES=0
+# shellcheck source=lib/core.sh
+. "$DOTFILES/lib/core.sh"
+# shellcheck source=lib/layers.sh
+. "$DOTFILES/lib/layers.sh"
+# shellcheck source=lib/packages.sh
+. "$DOTFILES/lib/packages.sh"
 
 usage () {
 	cat <<EOF
-Usage: ./dotfiles [command] [options]
+Usage: dotfiles <command> [options]
 
-Commands:
-  link [--dry-run] [layer...]   Symlink layers into \$HOME (default command).
-                                Without layers: $(default_layers | tr '\n' ' ')
-  check                         Report links that broke (e.g. a migration replaced a
-                                symlink with a regular file), Omarchy defaults that changed
-                                for files you override, and uncommitted changes.
-  ack                           Mark the current Omarchy defaults as reviewed.
-  adopt <file> [layer]          Copy a live file into the repo and link it. If the file
-                                is already managed, the repo copy is updated in place
-                                (review with git diff). Otherwise it moves into [layer],
-                                default: $(platform_layer).
-  layers                        Print the layers this machine uses.
+  init      Set up this machine: run every component's install step
+  update    git pull, then every component's update step
+  doctor    Check every component; exits 1 when a required one fails
+            (check is an alias)
+  link      Link the layers into \$HOME with GNU Stow (= init --only stow)
+  adopt <file> [layer]
+            Move a live file into the repo and link it. A file that is already
+            managed (an update replaced the link) updates the repo copy;
+            a new one goes into [layer], default: the platform layer.
+  ack       Mark changed Omarchy defaults as reviewed
+  package add <pkg...> [--cask] | remove <pkg...> | list
+            Install a package and add it to this platform's list in packages/
+  components  List components for this platform
+  layers      List the layers this machine links
 
-Existing files are never deleted: they are moved to <name>.bak.<timestamp>.
+Options for init, update, doctor:
+  --only a,b    Only these components (also runs opt-in ones)
+  --skip a,b    Skip these components
+  --dry-run     init/update: show what would run, change nothing
+
+Platform: $PLATFORM    Host: $(host_name)
 EOF
 }
 
-say () { echo "$PROMPT $*"; }
-warn () { echo "$PROMPT $*" >&2; ISSUES=$((ISSUES + 1)); }
-
-platform_layer () {
-	case "$(uname -s)" in
-		Darwin) echo macos ;;
-		Linux)
-			if [ -d /usr/share/omarchy ]; then
-				echo omarchy
-			else
-				echo linux
-			fi
-			;;
-		*) echo common ;;
-	esac
-}
-
-host_name () {
-	local name
-	name="$(uname -n)"
-	echo "${name%%.*}"
-}
-
-default_layers () {
-	echo common
-	platform_layer
-	if [ -d "$DOTFILES/hosts/$(host_name)" ]; then
-		echo "hosts/$(host_name)"
-	fi
-}
-
-is_fold_dir () {
-	local rel="$1" fold
-	for fold in $FOLD_DIRS; do
-		[ "$rel" = "$fold" ] && return 0
-	done
-	return 1
-}
-
-is_skipped () {
-	local name skip
-	name="$(basename "$1")"
-	for skip in $SKIP_NAMES; do
-		[ "$name" = "$skip" ] && return 0
-	done
-	return 1
-}
-
-# Print every entry of a layer that gets its own symlink, relative to the layer:
-# files, and FOLD_DIRS as a whole. NUL-separated.
-layer_entries () {
-	local dir="$DOTFILES/$1" path rel fold inside
-	[ -d "$dir" ] || return 0
-	find "$dir" -mindepth 1 \( -type d -o -type f -o -type l \) -print0 | sort -z |
-		while IFS= read -r -d '' path; do
-			rel="${path#"$dir"/}"
-			is_skipped "$rel" && continue
-			# Inside a folded dir: covered by the dir link
-			inside=false
-			for fold in $FOLD_DIRS; do
-				case "$rel" in
-					"$fold"/*) inside=true ;;
-				esac
-			done
-			$inside && continue
-			if [ -d "$path" ] && [ ! -L "$path" ]; then
-				is_fold_dir "$rel" && printf '%s\0' "$rel"
-			else
-				printf '%s\0' "$rel"
-			fi
-		done
-}
-
-points_into_repo () {
-	local dest
-	[ -L "$1" ] || return 1
-	dest="$(readlink "$1")"
-	case "$dest" in
-		"$DOTFILES"/*) return 0 ;;
-	esac
-	return 1
-}
-
-run () {
-	if $DRY_RUN; then
-		echo "  would: $*"
-	else
-		"$@"
-	fi
-}
-
-backup () {
-	local target="$1" backup
-	backup="$target.bak.$(date +%s)"
-	say "backing up ${target#"$HOME"/} -> $(basename "$backup")"
-	run mv "$target" "$backup"
-}
-
-# Make sure the parent directories of $1 are real directories below $HOME.
-# A parent that is a symlink into this repo is a leftover of an older layout
-# and gets replaced; any other symlinked parent belongs to someone else.
-prepare_parents () {
-	local target="$1" rel parent="$HOME" part
-	rel="${target#"$HOME"/}"
-	rel="$(dirname "$rel")"
-	[ "$rel" = "." ] && return 0
-	local IFS=/
-	for part in $rel; do
-		parent="$parent/$part"
-		if [ -L "$parent" ]; then
-			if points_into_repo "$parent"; then
-				say "replacing old directory link $parent"
-				run rm "$parent"
-			else
-				warn "skipping ${target#"$HOME"/}: $parent is a symlink not managed here"
-				return 1
-			fi
-		fi
-		if [ ! -d "$parent" ]; then
-			if [ -e "$parent" ]; then
-				warn "skipping ${target#"$HOME"/}: $parent is not a directory"
-				return 1
-			fi
-			run mkdir "$parent"
-		fi
-	done
-}
-
-link_one () {
-	local src="$1" target="$2"
-
-	if [ -L "$target" ] && [ "$(readlink "$target")" = "$src" ]; then
-		return 0
-	fi
-
-	prepare_parents "$target" || return 0
-
-	if [ -L "$target" ] && points_into_repo "$target"; then
-		say "relinking ${target#"$HOME"/}"
-		run rm "$target"
-	elif [ -e "$target" ] || [ -L "$target" ]; then
-		backup "$target"
-	fi
-
-	say "linking ${target#"$HOME"/}"
-	run ln -s "$src" "$target"
-	record_default "${target#"$HOME"/}"
-}
-
-# Remove dangling symlinks into this repo (files that were moved or deleted).
-prune () {
-	local link
-	{
-		find "$HOME" -maxdepth 1 -type l -print0
-		[ -d "$HOME/.config" ] && find "$HOME/.config" -maxdepth 8 -type l -print0
-	} | while IFS= read -r -d '' link; do
-		if points_into_repo "$link" && [ ! -e "$link" ]; then
-			say "removing stale link ${link#"$HOME"/}"
-			run rm "$link"
-		fi
-	done
-}
-
-# git writes `git config --global` changes (safe.directory, credentials) to
-# ~/.gitconfig when it exists. Keep that file local so tool writes never end
-# up in the repo; the shared config is ~/.config/git/config.
-ensure_local_gitconfig () {
-	[ -e "$HOME/.gitconfig" ] && return 0
-	[ -L "$HOME/.gitconfig" ] && return 0
-	say "creating machine-local ~/.gitconfig"
-	$DRY_RUN && return 0
-	cat >"$HOME/.gitconfig" <<'EOF'
-# Machine-local git config, not tracked. Shared settings live in
-# ~/.config/git/config (dotfiles). `git config --global` writes here.
-EOF
-}
-
-# --- Omarchy defaults -------------------------------------------------------
-# Omarchy seeds new users from /etc/skel and keeps improving those defaults.
-# For every file we override, remember the default we last reviewed so `check`
-# can say when Omarchy changed it.
-
-record_default () {
-	local rel="$1" skel="$SKEL/$1" copy="$STATE_DIR/skel/$1"
-	[ -f "$skel" ] || return 0
-	[ -e "$copy" ] && return 0
-	$DRY_RUN && return 0
-	mkdir -p "$(dirname "$copy")" && cp "$skel" "$copy"
-}
-
-check_defaults () {
-	local rel skel copy
-	while IFS= read -r -d '' rel; do
-		skel="$SKEL/$rel"
-		copy="$STATE_DIR/skel/$rel"
-		[ -f "$skel" ] || continue
-		if [ ! -e "$copy" ]; then
-			record_default "$rel"
-		elif ! cmp -s "$copy" "$skel"; then
-			warn "Omarchy changed its default for ~/$rel, which you override:"
-			diff -u "$copy" "$skel" | sed 's/^/    /'
-		fi
-	done < <(all_entries)
-}
-
-ack () {
-	local rel skel copy
-	while IFS= read -r -d '' rel; do
-		skel="$SKEL/$rel"
-		copy="$STATE_DIR/skel/$rel"
-		[ -f "$skel" ] || continue
-		mkdir -p "$(dirname "$copy")" && cp "$skel" "$copy"
-	done < <(all_entries)
-	say "current Omarchy defaults marked as reviewed"
-}
-
-# --- commands ----------------------------------------------------------------
-
-LAYERS=""
-
-set_layers () {
-	if [ $# -gt 0 ]; then
-		LAYERS="$*"
-	else
-		LAYERS="$(default_layers | tr '\n' ' ')"
-	fi
-	local layer
-	for layer in $LAYERS; do
-		if [ ! -d "$DOTFILES/$layer" ]; then
-			echo "$PROMPT unknown layer '$layer'" >&2
-			exit 1
-		fi
-	done
-}
-
-# Entries of all active layers; later layers win on duplicates.
-all_entries () {
-	local layer
-	for layer in $LAYERS; do
-		layer_entries "$layer"
-	done
-}
-
-# Layer that provides $1 (relative to $HOME), last one wins.
-source_of () {
-	local rel="$1" layer found=""
-	for layer in $LAYERS; do
-		if [ -e "$DOTFILES/$layer/$rel" ] || [ -L "$DOTFILES/$layer/$rel" ]; then
-			found="$DOTFILES/$layer/$rel"
-		fi
-	done
-	[ -n "$found" ] && echo "$found"
-}
-
-cmd_link () {
-	local args="" rel
+parse_options () {
 	while [ $# -gt 0 ]; do
 		case "$1" in
-			-n|--dry-run) DRY_RUN=true ;;
-			-*) usage >&2; exit 1 ;;
-			*) args="$args $1" ;;
+			--only) ONLY="${2:?--only needs a list}"; shift ;;
+			--only=*) ONLY="${1#--only=}" ;;
+			--skip) SKIP="${2:?--skip needs a list}"; shift ;;
+			--skip=*) SKIP="${1#--skip=}" ;;
+			-n | --dry-run) DRY_RUN=true ;;
+			--no-pull) NO_PULL=true ;;
+			*) die "unknown option $1 (see: dotfiles help)" ;;
 		esac
 		shift
 	done
-	# shellcheck disable=SC2086
-	set_layers $args
-	say "layers: $LAYERS"
-
-	prune
-	while IFS= read -r -d '' rel; do
-		link_one "$(source_of "$rel")" "$HOME/$rel"
-	done < <(all_entries | sort -zu)
-
-	case " $LAYERS " in
-		*" common "*) ensure_local_gitconfig ;;
-	esac
-
-	if [ $ISSUES -gt 0 ]; then
-		say "done with $ISSUES warning(s)"
-		return 1
-	fi
-	say "done"
+	validate_selection
 }
 
-cmd_check () {
-	local rel src target
-	set_layers
+require_platform () {
+	[ "$PLATFORM" != unsupported ] || die "unsupported system (macOS, Omarchy and Debian/Ubuntu are supported)"
+}
 
-	while IFS= read -r -d '' rel; do
-		src="$(source_of "$rel")"
-		target="$HOME/$rel"
-		if [ -L "$target" ] && [ "$(readlink "$target")" = "$src" ]; then
-			continue
-		elif [ ! -e "$target" ] && [ ! -L "$target" ]; then
-			warn "~/$rel is not linked (run ./dotfiles link)"
-		elif [ -L "$target" ]; then
-			warn "~/$rel points to $(readlink "$target") instead of the repo"
-		elif [ -f "$target" ] && [ -f "$src" ]; then
-			warn "~/$rel was replaced by a regular file (an update or an app's atomic save)."
-			echo "$PROMPT   keep its version: ./dotfiles adopt ~/$rel    keep the repo's: rm ~/$rel && ./dotfiles link" >&2
-			diff -u "$src" "$target" | sed 's/^/    /'
+cmd_init () {
+	parse_options "$@"
+	require_platform
+	run_components install init
+	local status=$?
+	$DRY_RUN || say "
+Next: gh auth login · open nvim once (LazyVim installs its plugins) · dotfiles doctor"
+	return $status
+}
+
+NO_PULL=false
+
+cmd_update () {
+	local before
+	parse_options "$@"
+	require_platform
+	export DOTFILES_UPDATE=1
+
+	if ! $NO_PULL && ! $DRY_RUN; then
+		info "Pulling $DOTFILES"
+		before="$(git -C "$DOTFILES" rev-parse HEAD)"
+		if [ -n "$(git -C "$DOTFILES" status --porcelain)" ]; then
+			warn "uncommitted changes, not pulling"
+		elif ! git -C "$DOTFILES" rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; then
+			warn "no upstream branch, not pulling"
+		elif ! git -C "$DOTFILES" pull --ff-only -q; then
+			warn "git pull failed, continuing with the current checkout"
+		elif [ "$(git -C "$DOTFILES" rev-parse HEAD)" != "$before" ]; then
+			# The CLI itself may have changed: start over with the new version.
+			exec "$DOTFILES/dotfiles" update --no-pull "$@"
+		fi
+	fi
+	run_components update update
+}
+
+cmd_doctor () {
+	parse_options "$@"
+	require_platform
+	run_checks
+}
+
+cmd_components () {
+	local name platforms
+	printf '%-18s %-22s %-9s %s\n' COMPONENT PLATFORMS MODE TITLE
+	for name in $COMPONENT_ORDER; do
+		platforms="$(comp_get PLATFORMS "$name")"
+		if on_this_platform "$name"; then
+			printf '%-18s %-22s %-9s %s\n' "$name" "$platforms" "$(comp_get MODE "$name")" "$(comp_get TITLE "$name")"
 		else
-			warn "~/$rel exists but is not linked to the repo"
+			printf '%s%-18s %-22s %-9s %s%s\n' "$C_DIM" "$name" "$platforms" "$(comp_get MODE "$name")" "$(comp_get TITLE "$name")" "$C_RESET"
 		fi
-	done < <(all_entries | sort -zu)
-
-	check_defaults
-
-	if [ -n "$(git -C "$DOTFILES" status --porcelain 2>/dev/null)" ]; then
-		say "uncommitted changes in $DOTFILES:"
-		git -C "$DOTFILES" status --short | sed 's/^/    /'
-	fi
-
-	if [ $ISSUES -gt 0 ]; then
-		say "$ISSUES issue(s); after reviewing Omarchy default changes run ./dotfiles ack"
-		return 1
-	fi
-	say "all good"
+	done
 }
 
-cmd_adopt () {
-	local file="${1:-}" layer="${2:-}" rel src abs real_dir
-	if [ -z "$file" ]; then
-		usage >&2
-		exit 1
-	fi
-	set_layers
+detect_platform
+load_components
 
-	if [ -L "$file" ] || [ ! -f "$file" ]; then
-		echo "$PROMPT $file must be a regular file (symlinks and directories can't be adopted)" >&2
-		exit 1
-	fi
-	abs="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"
-	real_dir="$(cd "$(dirname "$file")" && pwd -P)"
-	case "$real_dir/" in
-		"$DOTFILES"/*) echo "$PROMPT $file already lives in the repo (through a linked directory)" >&2; exit 1 ;;
-	esac
-	case "$abs" in
-		"$HOME"/*) rel="${abs#"$HOME"/}" ;;
-		*) echo "$PROMPT $file is not inside \$HOME" >&2; exit 1 ;;
-	esac
-
-	src="$(source_of "$rel")"
-	if [ -n "$src" ] && [ -z "$layer" ]; then
-		say "updating ${src#"$DOTFILES"/} from ~/$rel"
-		cp "$abs" "$src"
-	else
-		layer="${layer:-$(platform_layer)}"
-		src="$DOTFILES/$layer/$rel"
-		if [ -e "$src" ]; then
-			echo "$PROMPT ${src#"$DOTFILES"/} already exists" >&2
-			exit 1
-		fi
-		say "moving ~/$rel into $layer/"
-		mkdir -p "$(dirname "$src")"
-		cp "$abs" "$src"
-	fi
-	rm "$abs"
-	ln -s "$src" "$abs"
-	record_default "$rel"
-	say "linked ~/$rel -> ${src#"$DOTFILES"/}"
-	if [ -n "$layer" ] && ! default_layers | grep -qx "$layer"; then
-		say "note: $layer is not an active layer on this machine"
-	fi
-}
-
-case "${1:-link}" in
-	link) shift 2>/dev/null; cmd_link "$@" ;;
-	-n|--dry-run) cmd_link "$@" ;;
-	check) cmd_check ;;
-	ack) set_layers; ack ;;
-	adopt) shift; cmd_adopt "$@" ;;
-	layers) default_layers ;;
-	-h|--help|help) usage ;;
+cmd="${1:-help}"
+shift 2>/dev/null || true
+case "$cmd" in
+	init) cmd_init "$@" ;;
+	update) cmd_update "$@" ;;
+	doctor | check) cmd_doctor "$@" ;;
+	link) parse_options "$@" && ONLY=stow && run_components install link ;;
+	adopt) adopt "$@" ;;
+	ack) ack_defaults ;;
+	package) cmd_package "$@" ;;
+	components) cmd_components ;;
+	layers) active_layers ;;
+	-h | --help | help) usage ;;
 	*) usage >&2; exit 1 ;;
 esac

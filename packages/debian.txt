@@ -1,0 +1,27 @@
+# Debian/Ubuntu server packages, installed by `dotfiles init` (component: packages).
+# build-essential/unzip: mise builds (python, rust) and LazyVim treesitter parsers.
+# neovim, lazygit, yazi and tree-sitter come from mise (apt's are too old).
+
+sudo
+git
+stow
+vim
+httpie
+tree
+curl
+ca-certificates
+gnupg
+jq
+bash-completion
+tmux
+fzf
+fd-find
+ripgrep
+bat
+zoxide
+eza
+git-delta
+gh
+btop
+unzip
+build-essential

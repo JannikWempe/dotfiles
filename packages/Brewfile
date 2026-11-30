@@ -23,6 +23,7 @@ brew "openssh"
 brew "poppler"
 brew "ripgrep"
 brew "sevenzip"
+brew "stow" # dotfiles links
 brew "snzip"
 brew "tailscale"
 brew "tlrc"
