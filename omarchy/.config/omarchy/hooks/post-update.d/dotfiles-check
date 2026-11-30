@@ -1,0 +1,16 @@
+#!/bin/bash
+
+# Runs at the end of `omarchy update` (linked from dotfiles/omarchy). Reports
+# dotfile links that the update's migrations replaced with regular files, and
+# Omarchy defaults that changed for files the dotfiles override.
+# Never fails the update.
+
+# `dotfiles update` runs omarchy update itself and checks afterwards.
+[[ -n ${DOTFILES_UPDATE:-} ]] && exit 0
+
+dotfiles="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+dotfiles="$(git -C "$dotfiles" rev-parse --show-toplevel 2>/dev/null)/dotfiles"
+[[ -x $dotfiles ]] || exit 0
+
+echo -e "\e[32m\nCheck dotfiles\e[0m"
+"$dotfiles" doctor --only stow,omarchy_defaults || true

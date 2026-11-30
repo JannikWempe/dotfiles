@@ -1,0 +1,102 @@
+# ---------------------------------
+# Common aliases
+# Shared by zsh (macOS) and bash (Linux): keep it POSIX-ish, no zsh-only syntax.
+# On Omarchy this is sourced after Omarchy's own aliases, so these win
+# (e.g. `c` and `h` mean opencode/herdr in Omarchy, clear/history here).
+# ---------------------------------
+
+alias reload='exec "$SHELL"'
+
+alias s='sudo $1'
+alias c='clear'
+alias '?=man'
+alias 'help=man'
+alias 'h=history'
+alias 'hs=history | grep -i'
+#copy output of last command to clipboard
+if command -v pbcopy >/dev/null 2>&1; then
+  alias cl='fc -e - | pbcopy'
+elif command -v wl-copy >/dev/null 2>&1; then
+  alias cl='fc -e - | wl-copy'
+fi
+
+alias grep='grep --color=auto'
+
+# Folder navigation
+alias home='cd ~'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias ....='cd ../../..'
+
+# Folder listings
+if [ -x "$(command -v eza )" ]
+then
+  alias ll='eza -a -a -l --git --time-style=long-iso --group-directories-first --icons'
+  alias tree='eza -T --group-directories-first'
+else
+  alias ll='ls -alF'
+fi
+
+if [ -x "$(command -v bat)" ]; then
+  unalias cat 2>/dev/null
+  alias cat='bat -pp --theme="Nord"'
+fi
+
+if [ -x "$(command -v pnpm)" ]; then
+  alias pn='pnpm'
+fi
+
+# alias claude="~/.claude/local/claude"
+
+# ---------------------------------
+# vim
+# ---------------------------------
+
+if [ -x "$(command -v nvim)" ]; then
+  alias vim='nvim'
+fi
+
+alias vifi='vim $(fzf)'
+
+
+# ---------------------------------
+# Safety nets
+# ---------------------------------
+# do not delete / or prompt if deleting more than 3 files at a time
+# alias rm='rm -I --preserve-root' # doesn't work on macos "illegal option -- I"
+
+# confirmation, only with a terminal attached (agent shells have none and would hang on the prompt)
+if [[ -t 0 && -t 1 ]]; then
+  alias mv='mv -i'
+  alias cp='cp -i'
+  alias ln='ln -i'
+fi
+
+# --preserve-root aliases for chown/chmod/chgrp don't work on macos
+
+# ---------------------------------
+# Git
+# ---------------------------------
+
+alias ungit="find . -name '.git' -exec rm -rf {} \;"
+# Note: these aliases have been moved to .gitconfig
+alias g='git'
+
+# ---------------------------------
+# Updates
+# ---------------------------------
+export HOMEBREW_NO_ASK=1
+# Update everything: system packages (brew / omarchy update / apt), shell,
+# plugins and mise tools. See `dotfiles components`.
+alias up='dotfiles update'
+
+
+# ---------------------------------
+# Python
+# ---------------------------------
+alias p='python'
+
+# This should be the last line of the file
+# For local changes
+# Don't make edits below this
+[ -f ~/.aliases.local ] && source ~/.aliases.local

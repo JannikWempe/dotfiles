@@ -1,0 +1,147 @@
+#!/bin/bash
+
+# dotfiles: set up, update and check this machine from this repo.
+# Runs on macOS (/bin/bash 3.2), Omarchy and Debian/Ubuntu. See README.md.
+
+set -u
+
+# Resolve symlinks (~/.local/bin/dotfiles links here) to find the repo.
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do
+	dir="$(cd "$(dirname "$self")" && pwd -P)"
+	self="$(readlink "$self")"
+	case "$self" in
+		/*) ;;
+		*) self="$dir/$self" ;;
+	esac
+done
+DOTFILES="$(cd "$(dirname "$self")" && pwd -P)"
+unset self dir
+
+# shellcheck source=lib/core.sh
+. "$DOTFILES/lib/core.sh"
+# shellcheck source=lib/layers.sh
+. "$DOTFILES/lib/layers.sh"
+# shellcheck source=lib/packages.sh
+. "$DOTFILES/lib/packages.sh"
+
+usage () {
+	cat <<EOF
+Usage: dotfiles <command> [options]
+
+  init      Set up this machine: run every component's install step
+  update    git pull, then every component's update step
+  doctor    Check every component; exits 1 when a required one fails
+            (check is an alias)
+  link      Link the layers into \$HOME with GNU Stow (= init --only stow)
+  adopt <file> [layer]
+            Move a live file into the repo and link it. A file that is already
+            managed (an update replaced the link) updates the repo copy;
+            a new one goes into [layer], default: the platform layer.
+  ack       Mark changed Omarchy defaults as reviewed
+  package add <pkg...> [--cask] | remove <pkg...> | list
+            Install a package and add it to this platform's list in packages/
+  components  List components for this platform
+  layers      List the layers this machine links
+
+Options for init, update, doctor:
+  --only a,b    Only these components (also runs opt-in ones)
+  --skip a,b    Skip these components
+  --dry-run     init/update: show what would run, change nothing
+
+Platform: $PLATFORM    Host: $(host_name)
+EOF
+}
+
+parse_options () {
+	while [ $# -gt 0 ]; do
+		case "$1" in
+			--only) ONLY="${2:?--only needs a list}"; shift ;;
+			--only=*) ONLY="${1#--only=}" ;;
+			--skip) SKIP="${2:?--skip needs a list}"; shift ;;
+			--skip=*) SKIP="${1#--skip=}" ;;
+			-n | --dry-run) DRY_RUN=true ;;
+			--no-pull) NO_PULL=true ;;
+			*) die "unknown option $1 (see: dotfiles help)" ;;
+		esac
+		shift
+	done
+	validate_selection
+}
+
+require_platform () {
+	[ "$PLATFORM" != unsupported ] || die "unsupported system (macOS, Omarchy and Debian/Ubuntu are supported)"
+}
+
+cmd_init () {
+	parse_options "$@"
+	require_platform
+	run_components install init
+	local status=$?
+	$DRY_RUN || say "
+Next: gh auth login · open nvim once (LazyVim installs its plugins) · dotfiles doctor"
+	return $status
+}
+
+NO_PULL=false
+
+cmd_update () {
+	local before
+	parse_options "$@"
+	require_platform
+	export DOTFILES_UPDATE=1
+
+	if ! $NO_PULL && ! $DRY_RUN; then
+		info "Pulling $DOTFILES"
+		before="$(git -C "$DOTFILES" rev-parse HEAD)"
+		if [ -n "$(git -C "$DOTFILES" status --porcelain)" ]; then
+			warn "uncommitted changes, not pulling"
+		elif ! git -C "$DOTFILES" rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; then
+			warn "no upstream branch, not pulling"
+		elif ! git -C "$DOTFILES" pull --ff-only -q; then
+			warn "git pull failed, continuing with the current checkout"
+		elif [ "$(git -C "$DOTFILES" rev-parse HEAD)" != "$before" ]; then
+			# The CLI itself may have changed: start over with the new version.
+			exec "$DOTFILES/dotfiles" update --no-pull "$@"
+		fi
+	fi
+	run_components update update
+}
+
+cmd_doctor () {
+	parse_options "$@"
+	require_platform
+	run_checks
+}
+
+cmd_components () {
+	local name platforms
+	printf '%-18s %-22s %-9s %s\n' COMPONENT PLATFORMS MODE TITLE
+	for name in $COMPONENT_ORDER; do
+		platforms="$(comp_get PLATFORMS "$name")"
+		if on_this_platform "$name"; then
+			printf '%-18s %-22s %-9s %s\n' "$name" "$platforms" "$(comp_get MODE "$name")" "$(comp_get TITLE "$name")"
+		else
+			printf '%s%-18s %-22s %-9s %s%s\n' "$C_DIM" "$name" "$platforms" "$(comp_get MODE "$name")" "$(comp_get TITLE "$name")" "$C_RESET"
+		fi
+	done
+}
+
+detect_platform
+load_components
+
+cmd="${1:-help}"
+shift 2>/dev/null || true
+case "$cmd" in
+	init) cmd_init "$@" ;;
+	update) cmd_update "$@" ;;
+	doctor | check) cmd_doctor "$@" ;;
+	link) parse_options "$@" && ONLY=stow && run_components install link ;;
+	adopt) adopt "$@" ;;
+	ack) ack_defaults ;;
+	package) cmd_package "$@" ;;
+	components) cmd_components ;;
+	layers) active_layers ;;
+	-h | --help | help) usage ;;
+	*) usage >&2; exit 1 ;;
+esac

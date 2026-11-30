@@ -1,13 +1,15 @@
 .DS_Store
-
-# Local configuration files
-*.local
-
-# Herdr-managed plugin checkouts, builds, and runtime state
-.config/herdr/plugins/
-
 .idea/
-/.config/mise/config.local.toml
 
-# Installed by tpm (see linux.exclude.sh / tmux.conf)
-.config/tmux/plugins/
+# Local configuration files (.aliases.local, ...), but not ~/.local in the layers
+*.local
+!.local/
+**/config.local.toml
+
+# Runtime state apps write next to their config. Files are linked one by one,
+# so this normally stays in ~/.config; ignored here in case a dir gets linked whole.
+common/.config/tmux/plugins/
+common/.config/herdr/plugins/*
+!common/.config/herdr/plugins/config/
+common/.config/herdr/plugins/config/*/*
+!common/.config/herdr/plugins/config/*/config.toml

@@ -1,0 +1,9 @@
+# Included from ~/.config/git/config on Debian/Ubuntu servers.
+
+# HTTPS credentials via the GitHub CLI (run `gh auth login` once)
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !gh auth git-credential

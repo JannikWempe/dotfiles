@@ -1,0 +1,41 @@
+# Packages added on top of Omarchy's defaults (Arch repos + Omarchy repo).
+# Installed by `dotfiles init` (component: packages) via omarchy-pkg-add.
+# Add with `dotfiles package add <name>`.
+# Omarchy already ships: eza bat fd ripgrep fzf zoxide starship lazygit btop
+# tmux herdr nvim jq docker tree-sitter-cli wl-clipboard mise-bin, and from
+# 4.6 on also pi-coding-agent nodejs uv playwright-cli.
+# Coding agents are in omarchy-agents.txt.
+# Don't remove Omarchy's own packages here; use `omarchy-pkg-drop` by hand.
+
+# Dotfiles
+stow
+
+# Coding
+git-delta
+git-filter-repo
+github-cli        # gh; was a mise tool before Omarchy 4.6
+lazydocker
+ast-grep
+yazi
+
+# CLI tools
+httpie
+yq
+tree
+tealdeer
+7zip
+lsof
+mkcert
+poppler
+
+# AWS
+aws-cli-v2
+
+# Security
+1password
+1password-cli
+yubikey-manager
+
+# Apps
+ghostty
+tailscale
