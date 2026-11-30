@@ -31,6 +31,24 @@ mapfile -t packages < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$DOTF
 omarchy-pkg-add "${packages[@]}"
 
 # ---------------------------------------------
+# Coding agents
+# ---------------------------------------------
+
+# Omarchy 4.6+ ships every coding agent as a package from its own repo, kept
+# current by `omarchy update` (Pi is preinstalled). omarchy-install-ai-cli also
+# sets up the account switcher, herdr hooks and a launcher, so use it instead of
+# omarchy-pkg-add. Omarchy 4.5 has no such command: there the agents are mise
+# tools that install themselves on first run, so nothing is needed.
+AGENTS=(claude codex opencode)
+
+if omarchy-cmd-present omarchy-install-ai-cli; then
+  for agent in "${AGENTS[@]}"; do
+    echo "$PROMPT Installing $agent"
+    omarchy-install-ai-cli "$agent" || echo "$PROMPT Installing $agent failed, try: omarchy install ai cli $agent"
+  done
+fi
+
+# ---------------------------------------------
 # Dotfiles
 # ---------------------------------------------
 

@@ -1,13 +1,16 @@
 # Packages added on top of Omarchy's defaults (Arch repos + Omarchy repo).
 # Installed by setup/omarchy.sh via omarchy-pkg-add (idempotent, --needed).
 # Omarchy already ships: eza bat fd ripgrep fzf zoxide starship lazygit btop
-# tmux herdr nvim jq docker tree-sitter-cli wl-clipboard mise-bin ...
+# tmux herdr nvim jq docker tree-sitter-cli wl-clipboard mise-bin, and from
+# 4.6 on also pi-coding-agent nodejs uv playwright-cli.
+# Coding agents are not listed here: setup/omarchy.sh installs them through
+# omarchy-install-ai-cli (see AGENTS there).
 # Don't remove Omarchy's own packages here; use `omarchy-pkg-drop` by hand.
 
 # Coding
 git-delta
 git-filter-repo
-github-cli
+github-cli        # gh; was a mise tool before Omarchy 4.6
 lazydocker
 ast-grep
 yazi
