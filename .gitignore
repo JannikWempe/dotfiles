@@ -1,8 +1,9 @@
 .DS_Store
 .idea/
 
-# Local configuration files
+# Local configuration files (.aliases.local, ...), but not ~/.local in the layers
 *.local
+!.local/
 **/config.local.toml
 
 # Runtime state apps write next to their config. Files are linked one by one,
