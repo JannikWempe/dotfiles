@@ -17,7 +17,6 @@ github-cli        # gh; was a mise tool before Omarchy 4.6
 lazydocker
 ast-grep
 yazi
-direnv
 
 # CLI tools
 httpie
