@@ -49,3 +49,5 @@ Session.vim
 # Local overrides
 mise.local.toml
 **/.claude/settings.local.json
+
+**/.claude/.cc-writes/
