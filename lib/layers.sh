@@ -79,6 +79,7 @@ points_into_repo () {
 }
 
 run () {
+	local IFS=' ' # callers may have changed IFS (prepare_parents splits paths on /)
 	if $DRY_RUN; then
 		say "  would: $*"
 	else
