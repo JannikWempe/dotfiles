@@ -15,6 +15,15 @@ CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles-tests"
 OMARCHY_REF="${OMARCHY_REF:-v4.6.0-rc1}"
 status=0
 
+# Tests see what git would commit (tracked and new, non-ignored files), not
+# ignored local files, so a wrong .gitignore rule fails here too.
+SRC="$CACHE/src"
+rm -rf "$SRC" && mkdir -p "$SRC"
+git -C "$REPO" ls-files -z --cached --others --exclude-standard |
+	while IFS= read -r -d '' f; do
+		if [ -e "$REPO/$f" ] || [ -L "$REPO/$f" ]; then printf '%s\0' "$f"; fi
+	done | tar -C "$REPO" --null -T - -cf - | tar -C "$SRC" -xf -
+
 section () { printf '\n\033[1;34m### %s\033[0m\n' "$*"; }
 
 lint () {
@@ -33,18 +42,18 @@ omarchy () {
 		git clone -q --depth 1 --branch "$OMARCHY_REF" https://github.com/basecamp/omarchy.git "$src" || return 1
 	fi
 	# Arch publishes amd64 images only
-	docker run --rm --platform linux/amd64 -v "$REPO:/src:ro" -v "$src:/omarchy:ro" \
+	docker run --rm --platform linux/amd64 -v "$SRC:/src:ro" -v "$src:/omarchy:ro" \
 		archlinux:latest bash /src/tests/containers/omarchy.sh
 }
 
 debian () {
 	section "Debian"
-	docker run --rm -v "$REPO:/src:ro" debian:stable bash /src/tests/containers/debian.sh
+	docker run --rm -v "$SRC:/src:ro" debian:stable bash /src/tests/containers/debian.sh
 }
 
 bash32 () {
 	section "bash 3.2"
-	docker run --rm -v "$REPO:/src:ro" bash:3.2 bash /src/tests/containers/bash32.sh
+	docker run --rm -v "$SRC:/src:ro" bash:3.2 bash /src/tests/containers/bash32.sh
 }
 
 for t in "${@:-lint omarchy debian bash32}"; do
