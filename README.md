@@ -66,6 +66,7 @@ Omarchy owns `/usr/share/omarchy` (updated by pacman) and seeds `~/.config` once
 - Only track override files you actually changed, and keep them small; Omarchy's improvements to the defaults then arrive with `omarchy update`. Track one with `dotfiles adopt ~/.config/hypr/bindings.lua` (all Omarchy machines) or `dotfiles adopt ~/.config/hypr/monitors.lua hosts/<hostname>` (this machine).
 - Update with `up` (`dotfiles update`, which runs `omarchy update`). Add packages with `dotfiles package add`, coding agents to `packages/omarchy-agents.txt`.
 - Migrations in `omarchy update` sometimes edit files in `~/.config`; a `sed -i` replaces a link with a regular file. The post-update hook runs `dotfiles doctor`, which reports that with a diff, and also diffs Omarchy's new `/etc/skel` defaults for every file overridden here (e.g. `.bashrc`). Resolve with `dotfiles adopt <file>` (keep the update's version) or `rm <file> && dotfiles link` (keep the repo's), then `dotfiles ack`.
+- Neovim follows the Omarchy theme like Omarchy's own nvim config: the `nvim_theme` component links `~/.config/nvim/lua/plugins/theme.lua` (gitignored) to the current theme's `neovim.lua`, and `lua/config/omarchy.lua` turns the theme plugins and transparency on only on Omarchy. Elsewhere nvim keeps LazyVim's default colorscheme.
 - `omarchy refresh config <file>` and `omarchy reinstall configs` write through the links into the repo; review with `git diff`.
 
 ## Git

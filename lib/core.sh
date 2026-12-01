@@ -89,7 +89,7 @@ os_release () {
 #   c_<name>_check     dotfiles doctor   ok/warn/fail lines
 #
 # Run order: every component file must be listed here.
-COMPONENT_ORDER="packages shell stow fzf_git tmux_plugins mise agents docker harden herdr macos_defaults omarchy_defaults gh_auth"
+COMPONENT_ORDER="packages shell stow nvim_theme fzf_git tmux_plugins mise agents docker harden herdr macos_defaults omarchy_defaults gh_auth"
 
 component () {
 	printf -v "COMP_PLATFORMS_$1" '%s' "$2"

@@ -57,6 +57,7 @@ expect_link .config/git/platform.gitconfig omarchy/.config/git/platform.gitconfi
 expect_link .config/tmux/tmux.conf common/.config/tmux/tmux.conf
 expect_link .config/omarchy/hooks/post-update.d/dotfiles-check omarchy/.config/omarchy/hooks/post-update.d/dotfiles-check
 expect_link .config/nvim common/.config/nvim
+expect_true '[ "$(readlink /home/u/.config/nvim/lua/plugins/theme.lua)" = /home/u/.local/state/omarchy/current/theme/neovim.lua ]' "nvim theme.lua links to the Omarchy theme"
 expect_link .local/bin/dotfiles dotfiles
 expect_real_dir .config/tmux
 expect_real_dir .config/hypr
