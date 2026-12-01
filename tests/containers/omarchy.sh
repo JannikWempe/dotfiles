@@ -2,6 +2,7 @@
 # Fake Omarchy on Arch: Omarchy's package files in /usr/share/omarchy, its user
 # defaults in /etc/skel, its real pkg/hook helpers, and stubs for what needs
 # Omarchy's own repo (omarchy-update, omarchy-install-ai-cli).
+# docker_rootless is skipped: it needs yay, a systemd user session and linger.
 # Mounts: /src = this repo, /omarchy = an Omarchy checkout.
 
 . /src/tests/containers/lib.sh
@@ -43,7 +44,7 @@ su - u -c 'cd ~/dotfiles && git commit -qam "test package list"'
 H="$(su - u -c 'uname -n | cut -d. -f1')"
 
 step "init"
-expect_ok './dotfiles init --skip mise,tmux_plugins' "init succeeds"
+expect_ok './dotfiles init --skip mise,tmux_plugins,docker_rootless' "init succeeds"
 expect_true 'pacman -Q stow tmux jq >/dev/null' "packages installed through omarchy-pkg-add"
 if [ -f /omarchy/bin/omarchy-install-ai-cli ]; then
 	expect_true 'grep -q "omarchy-install-ai-cli claude" /tmp/calls && grep -q "omarchy-install-ai-cli opencode" /tmp/calls' "agents installed through omarchy-install-ai-cli"
@@ -56,6 +57,7 @@ expect_link .config/git/config common/.config/git/config
 expect_link .config/git/platform.gitconfig omarchy/.config/git/platform.gitconfig
 expect_link .config/tmux/tmux.conf common/.config/tmux/tmux.conf
 expect_link .config/omarchy/hooks/post-update.d/dotfiles-check omarchy/.config/omarchy/hooks/post-update.d/dotfiles-check
+expect_link .config/uwsm/env.d/20-docker-rootless omarchy/.config/uwsm/env.d/20-docker-rootless
 expect_link .config/nvim common/.config/nvim
 expect_true '[ "$(readlink /home/u/.config/nvim/lua/plugins/theme.lua)" = /home/u/.local/state/omarchy/current/theme/neovim.lua ]' "nvim theme.lua links to the Omarchy theme"
 expect_link .local/bin/dotfiles dotfiles
@@ -70,7 +72,7 @@ expect_true '[ -f /home/u/.config/hypr/hyprland.lua ] && [ ! -L /home/u/.config/
 step "init again is a no-op"
 # shellcheck disable=SC2034 # used in expect_true
 backups="$(find /home/u -name '*.bak.*' | wc -l)"
-expect_ok './dotfiles init --skip mise,tmux_plugins' "second init succeeds"
+expect_ok './dotfiles init --skip mise,tmux_plugins,docker_rootless' "second init succeeds"
 expect_true '[ "$(find /home/u -name "*.bak.*" | wc -l)" = "$backups" ]' "no new backups"
 
 step "shells"
@@ -141,7 +143,7 @@ su - u -c 'cd ~/dotfiles && git checkout -q packages/omarchy.txt'
 
 step "update"
 : >/tmp/calls
-expect_ok './dotfiles update --skip mise,tmux_plugins' "update succeeds"
+expect_ok './dotfiles update --skip mise,tmux_plugins,docker_rootless' "update succeeds"
 expect_true 'grep -q "^omarchy-update" /tmp/calls' "packages updated through omarchy update"
 expect_out 'no upstream branch' "no pull without upstream"
 if printf '%s' "$OUT" | grep -q 'Check dotfiles'; then nope "hook skipped inside dotfiles update"; else pass "hook skipped inside dotfiles update"; fi

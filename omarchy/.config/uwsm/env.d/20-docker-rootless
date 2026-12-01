@@ -1,0 +1,4 @@
+# Rootless Docker (lib/components/docker_rootless.sh): the daemon runs as you,
+# so Docker access is not root. For everything started in the desktop session:
+# lazydocker, compose, testcontainers, coding agents. Takes effect at next login.
+export DOCKER_HOST="unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/docker.sock"
