@@ -7,9 +7,10 @@
 # directory in $HOME, so stow links file by file and app runtime files (tmux
 # plugins, lazygit state, Omarchy's files in ~/.config/hypr) never land in this
 # repo. Only FOLD_DIRS are linked as whole directories: the app writes files
-# there that we track (lazy-lock.json, yazi packages).
+# there that we track (lazy-lock.json, yazi packages), or replaces a linked
+# file on save (Karabiner rewrites karabiner.json atomically).
 
-FOLD_DIRS=".config/nvim .config/yazi"
+FOLD_DIRS=".config/nvim .config/yazi .config/karabiner"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles"
 # Where Omarchy keeps the defaults it seeds new users with (overridable for tests)
 SKEL="${DOTFILES_SKEL:-/etc/skel}"

@@ -19,7 +19,7 @@ lib/              core.sh (platform, components), layers.sh (stow), packages.sh
 lib/components/   one file per component
 common/           layer for every machine: shell aliases/functions/exports, git, nvim, lazygit, yazi, herdr, mise
 non-omarchy/      layer for every machine except Omarchy, which ships its own integrated version: tmux, btop
-macos/            layer: .zshrc + p10k, ghostty, git keychain + signing
+macos/            layer: .zshrc + p10k, ghostty, karabiner, git keychain + signing
 omarchy/          layer: .bashrc, Omarchy overrides (~/.config/hypr/*.lua, ...), post-update hook
 debian/           layer: .bashrc for servers, git credentials
 hosts/<hostname>/ layer for one machine only, e.g. hosts/framework/.config/hypr/monitors.lua
@@ -58,7 +58,7 @@ Updates go through each system's own updater: `brew upgrade` on macOS, `omarchy 
 
 A machine links `common`, `non-omarchy` (except on Omarchy), its platform layer, and `hosts/<hostname>` if it exists. A file lives in exactly one layer; stow refuses overlaps.
 
-Every directory in a layer is created as a real directory in `$HOME` before stow runs, so stow links file by file and app runtime files (tmux plugins, lazygit state, Omarchy's files next to yours in `~/.config/hypr`) never land in the repo. Only `.config/nvim` and `.config/yazi` are linked as whole directories. Files in the way are kept as `<name>.bak.<timestamp>`, links into the repo from older layouts are removed.
+Every directory in a layer is created as a real directory in `$HOME` before stow runs, so stow links file by file and app runtime files (tmux plugins, lazygit state, Omarchy's files next to yours in `~/.config/hypr`) never land in the repo. Only `.config/nvim`, `.config/yazi` and `.config/karabiner` are linked as whole directories (Karabiner replaces a linked `karabiner.json` on save). Files in the way are kept as `<name>.bak.<timestamp>`, links into the repo from older layouts are removed.
 
 ## Omarchy
 

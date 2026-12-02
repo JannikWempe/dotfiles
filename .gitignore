@@ -14,5 +14,9 @@ common/.config/herdr/plugins/*
 common/.config/herdr/plugins/config/*/*
 !common/.config/herdr/plugins/config/*/config.toml
 
+# Karabiner writes automatic_backups/ and assets/ next to karabiner.json
+macos/.config/karabiner/*
+!macos/.config/karabiner/karabiner.json
+
 # Machine-local link to the current Omarchy theme (lib/components/nvim_theme.sh)
 common/.config/nvim/lua/plugins/theme.lua
