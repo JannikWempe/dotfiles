@@ -39,13 +39,20 @@ login_shell () {
 	getent passwd "$(id -un)" | cut -d: -f7
 }
 
+# /bin/bash and /usr/bin/bash are the same binary on merged-/usr systems
+# (Ubuntu, Debian 12+), so any bash counts.
+login_shell_is_bash () {
+	case "$(login_shell)" in */bash) return 0 ;; esac
+	return 1
+}
+
 c_shell_install_debian () {
-	[ "$(login_shell)" = "$(command -v bash)" ] && return 0
+	login_shell_is_bash && return 0
 	as_root chsh -s "$(command -v bash)" "$(id -un)"
 }
 
 c_shell_check_debian () {
-	if [ "$(login_shell)" = "$(command -v bash)" ]; then
+	if login_shell_is_bash; then
 		ok "login shell is bash"
 	else
 		fail "login shell is $(login_shell), not bash (dotfiles init --only shell)"

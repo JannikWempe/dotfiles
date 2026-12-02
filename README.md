@@ -17,8 +17,8 @@ After that, `dotfiles` is on PATH (`~/.local/bin/dotfiles`).
 dotfiles          the CLI (entry point)
 lib/              core.sh (platform, components), layers.sh (stow), packages.sh
 lib/components/   one file per component
-common/           layer for every machine: shell aliases/functions/exports, git, nvim, lazygit, yazi, herdr, mise
-non-omarchy/      layer for every machine except Omarchy, which ships its own integrated version: tmux, btop
+common/           layer for every machine: shell aliases/functions/exports, git, nvim, lazygit, yazi, herdr plugin configs, mise
+non-omarchy/      layer for every machine except Omarchy, which ships its own integrated version: tmux, btop, herdr
 macos/            layer: .zshrc + p10k, ghostty, karabiner, git keychain + signing
 omarchy/          layer: .bashrc, Omarchy overrides (~/.config/hypr/*.lua, ...), post-update hook
 debian/           layer: .bashrc for servers, git credentials
