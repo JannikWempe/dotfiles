@@ -6,8 +6,44 @@
       "virtual_hid_keyboard": {
         "keyboard_type_v2": "iso"
       },
+      "devices": [
+        {
+          "identifiers": {
+            "is_keyboard": true,
+            "product_id": 834,
+            "vendor_id": 1452
+          },
+          "swap_grave_accent_and_non_us_backslash": true
+        }
+      ],
       "complex_modifications": {
         "rules": [
+          {
+            "description": "Caps Lock → Hyper (⌃⌥⇧⌘), e.g. for Raycast ✦ hotkeys",
+            "manipulators": [
+              {
+                "type": "basic",
+                "from": {
+                  "key_code": "caps_lock",
+                  "modifiers": {
+                    "optional": [
+                      "any"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "left_shift",
+                    "modifiers": [
+                      "left_command",
+                      "left_control",
+                      "left_option"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
           {
             "description": "Moonlander: Right Option + -/⇧-/⇧S type – — § like Linux eu and Windows AHK (needs EurKEY v1.3)",
             "manipulators": [
