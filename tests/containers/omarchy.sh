@@ -124,10 +124,17 @@ su - u -c 'cd ~/dotfiles && git add -A && git commit -qm hypr'
 
 step "a file in two layers"
 su - u -c 'cp ~/dotfiles/omarchy/.config/hypr/bindings.lua ~/dotfiles/common/.config/hypr/bindings.lua 2>/dev/null || (mkdir -p ~/dotfiles/common/.config/hypr && cp ~/dotfiles/omarchy/.config/hypr/bindings.lua ~/dotfiles/common/.config/hypr/)'
+su - u -c 'rm ~/.config/tmux/tmux.conf && echo "# from Omarchy" >~/.config/tmux/tmux.conf'
+# shellcheck disable=SC2034 # used in expect_true
+backups="$(find /home/u -name '*.bak.*' | wc -l)"
 expect_fail './dotfiles link' "link refuses"
+expect_true '[ ! -L /home/u/.config/tmux/tmux.conf ] && [ "$(cat /home/u/.config/tmux/tmux.conf)" = "# from Omarchy" ]' "a file moved aside is put back"
+expect_true '[ "$(find /home/u -name "*.bak.*" | wc -l)" = "$backups" ]' "no backups left behind"
+expect_link .config/hypr/bindings.lua omarchy/.config/hypr/bindings.lua
 expect_fail './dotfiles doctor --only stow' "doctor fails"
 expect_out 'more than one layer' "doctor names the problem"
 su - u -c 'rm -r ~/dotfiles/common/.config/hypr'
+su - u -c 'rm ~/.config/tmux/tmux.conf'
 
 step "a file removed from the repo"
 su - u -c 'cd ~/dotfiles && git rm -q common/.editorconfig && git commit -qm rm'
