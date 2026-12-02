@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# Layers: directories that mirror $HOME (common/, macos/, omarchy/, debian/,
-# hosts/<hostname>/), linked into $HOME with GNU Stow. A file lives in exactly
+# Layers: directories that mirror $HOME (common/, non-omarchy/, macos/, omarchy/,
+# debian/, hosts/<hostname>/), linked into $HOME with GNU Stow. A file lives in exactly
 # one layer; stow refuses overlaps.
 #
 # Before stow runs, every directory a layer contains is created as a real
@@ -16,6 +16,8 @@ SKEL="${DOTFILES_SKEL:-/etc/skel}"
 
 active_layers () {
 	echo common
+	# Configs Omarchy ships its own, integrated version of (tmux, btop)
+	[ "$PLATFORM" = omarchy ] || echo non-omarchy
 	case "$PLATFORM" in
 		macos | omarchy | debian) echo "$PLATFORM" ;;
 	esac
@@ -56,15 +58,23 @@ layer_entries () {
 }
 
 # Absolute target of a symlink, resolving relative links (stow makes those).
+# The target's directory may be gone (git drops a directory with its last
+# file), so resolve its nearest existing parent and append the rest.
 resolve_link () {
-	local dest dir
+	local dest dir rest
 	dest="$(readlink "$1")"
 	case "$dest" in
 		/*) ;;
 		*) dest="$(dirname "$1")/$dest" ;;
 	esac
-	if dir="$(cd "$(dirname "$dest")" 2>/dev/null && pwd -P)"; then
-		echo "$dir/$(basename "$dest")"
+	dir="$(dirname "$dest")"
+	rest="$(basename "$dest")"
+	while [ ! -d "$dir" ] && [ "$dir" != / ] && [ "$dir" != . ]; do
+		rest="$(basename "$dir")/$rest"
+		dir="$(dirname "$dir")"
+	done
+	if dir="$(cd "$dir" 2>/dev/null && pwd -P)"; then
+		echo "${dir%/}/$rest"
 	else
 		echo "$dest"
 	fi
@@ -87,11 +97,43 @@ run () {
 	fi
 }
 
+# What link_layers moved aside or removed in this run, so a run that fails
+# before stow has linked everything puts it all back (undo_prepare) instead of
+# leaving configs missing. Records are "<mv|ln>\0<from>\0<target>\0".
+JOURNAL=""
+
+journal () {
+	$DRY_RUN && return 0
+	[ -n "$JOURNAL" ] || return 0
+	printf '%s\0%s\0%s\0' "$1" "$2" "$3" >>"$JOURNAL"
+}
+
 backup () {
 	local backup
 	backup="$1.bak.$(date +%s)"
 	say "  backing up ${1#"$HOME"/} -> $(basename "$backup")"
-	run mv "$1" "$backup"
+	run mv "$1" "$backup" && journal mv "$backup" "$1"
+}
+
+# Put back what this run moved aside (backups) or removed (old links into the
+# repo). A link stow made in the meantime gives way; anything else is reported.
+undo_prepare () {
+	local kind from target
+	[ -n "$JOURNAL" ] && [ -s "$JOURNAL" ] || return 0
+	say "  putting back what was moved aside"
+	while IFS= read -r -d '' kind && IFS= read -r -d '' from && IFS= read -r -d '' target; do
+		if [ -L "$target" ] && points_into_repo "$target"; then
+			rm "$target"
+		fi
+		if [ -e "$target" ] || [ -L "$target" ]; then
+			fail "could not put back ${target#"$HOME"/}: something is in the way (was: $from)"
+			continue
+		fi
+		case "$kind" in
+			mv) mv "$from" "$target" && say "  restored ${target#"$HOME"/}" ;;
+			ln) ln -s "$from" "$target" && say "  restored link ${target#"$HOME"/}" ;;
+		esac
+	done <"$JOURNAL"
 }
 
 # Make the parent directories of $1 real directories. A parent that links into
@@ -131,7 +173,9 @@ prepare_target () {
 	if [ -L "$target" ]; then
 		[ "$(resolve_link "$target")" = "$src" ] && return 0
 		if points_into_repo "$target"; then
-			run rm "$target"
+			local dest
+			dest="$(readlink "$target")"
+			run rm "$target" && journal ln "$dest" "$target"
 		else
 			backup "$target"
 		fi
@@ -193,12 +237,18 @@ link_layers () {
 	say "  layers: $(active_layers | tr '\n' ' ')"
 
 	prune_links
+	JOURNAL="$(mktemp "${TMPDIR:-/tmp}/dotfiles-link.XXXXXX")" || return 1
 	while IFS= read -r -d '' layer && IFS= read -r -d '' rel; do
 		prepare_target "$layer" "$rel" || status=1
 	done < <(layer_entries)
+	if [ $status -eq 0 ] && ! stow_layers; then
+		fail "stow failed (a file in two layers? see above)"
+		status=1
+	fi
+	[ $status -eq 0 ] || undo_prepare
+	rm -f "$JOURNAL"
+	JOURNAL=""
 	[ $status -eq 0 ] || return 1
-
-	stow_layers || { fail "stow failed (a file in two layers? see above)"; return 1; }
 	$DRY_RUN && return 0
 
 	ensure_local_gitconfig

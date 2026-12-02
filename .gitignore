@@ -13,3 +13,6 @@ common/.config/herdr/plugins/*
 !common/.config/herdr/plugins/config/
 common/.config/herdr/plugins/config/*/*
 !common/.config/herdr/plugins/config/*/config.toml
+
+# Machine-local link to the current Omarchy theme (lib/components/nvim_theme.sh)
+common/.config/nvim/lua/plugins/theme.lua

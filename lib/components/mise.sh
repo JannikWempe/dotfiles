@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# Language runtimes from common/.config/mise/config.toml. mise itself comes from
+# Language runtimes from common/.config/mise/conf.d/dotfiles.toml (~/.config/mise/config.toml
+# stays machine-local for `mise use --global`). mise itself comes from
 # the Brewfile (macOS) or Omarchy; on Debian it is installed here, together with
 # tools apt has no recent versions of (machine-local config.local.toml).
 component mise all optional "mise tools"

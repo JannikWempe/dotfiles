@@ -19,6 +19,19 @@
 		line-numbers = true
 		side-by-side = true
 
+[diff]
+	algorithm = histogram    # clearer diffs when code moves
+	colorMoved = plain       # moved blocks in their own colour, not delete + add
+
+[push]
+	autoSetupRemote = true   # plain `git push` on a new branch sets the upstream
+
+[branch]
+	sort = -committerdate    # most recent first (also in cosb/brd)
+
+[tag]
+	sort = -version:refname  # v1.10 after v1.9
+
 [merge]
     conflictStyle = zdiff3
 
