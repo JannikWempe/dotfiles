@@ -137,9 +137,9 @@ su - u -c 'rm -r ~/dotfiles/common/.config/hypr'
 su - u -c 'rm ~/.config/tmux/tmux.conf'
 
 step "a file removed from the repo"
-su - u -c 'cd ~/dotfiles && git rm -q common/.editorconfig && git commit -qm rm'
+su - u -c 'cd ~/dotfiles && git rm -q common/.config/btop/btop.conf && git commit -qm rm'
 expect_ok './dotfiles link' "link"
-expect_true '[ ! -e /home/u/.editorconfig ] && [ ! -L /home/u/.editorconfig ]' "stale link removed"
+expect_true '[ ! -e /home/u/.config/btop/btop.conf ] && [ ! -L /home/u/.config/btop/btop.conf ]' "stale link removed"
 
 step "packages"
 expect_ok './dotfiles package add tree' "package add"

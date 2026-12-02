@@ -56,15 +56,23 @@ layer_entries () {
 }
 
 # Absolute target of a symlink, resolving relative links (stow makes those).
+# The target's directory may be gone (git drops a directory with its last
+# file), so resolve its nearest existing parent and append the rest.
 resolve_link () {
-	local dest dir
+	local dest dir rest
 	dest="$(readlink "$1")"
 	case "$dest" in
 		/*) ;;
 		*) dest="$(dirname "$1")/$dest" ;;
 	esac
-	if dir="$(cd "$(dirname "$dest")" 2>/dev/null && pwd -P)"; then
-		echo "$dir/$(basename "$dest")"
+	dir="$(dirname "$dest")"
+	rest="$(basename "$dest")"
+	while [ ! -d "$dir" ] && [ "$dir" != / ] && [ "$dir" != . ]; do
+		rest="$(basename "$dir")/$rest"
+		dir="$(dirname "$dir")"
+	done
+	if dir="$(cd "$dir" 2>/dev/null && pwd -P)"; then
+		echo "${dir%/}/$rest"
 	else
 		echo "$dest"
 	fi
