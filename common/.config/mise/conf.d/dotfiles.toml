@@ -1,3 +1,6 @@
+# Shared mise tools and settings, linked on every machine. mise also reads
+# ~/.config/mise/config.toml, which stays machine-local: `mise use --global` and
+# Omarchy's Install > Development write there, and it wins over this file.
 [tools]
 bun = { version = "latest", auto_update = true }
 deno = { version = "latest", auto_update = true }
