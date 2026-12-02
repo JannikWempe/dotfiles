@@ -20,6 +20,8 @@ expect_link .config/nvim common/.config/nvim
 expect_true '[ ! -e /home/u/.config/nvim/lua/plugins/theme.lua ] && [ ! -L /home/u/.config/nvim/lua/plugins/theme.lua ]' "no Omarchy theme link off Omarchy"
 expect_link .local/bin/dotfiles dotfiles
 expect_real_dir .config/tmux
+expect_link .config/tmux/tmux.conf non-omarchy/.config/tmux/tmux.conf
+expect_link .config/btop/btop.conf non-omarchy/.config/btop/btop.conf
 expect_ok 'DOTFILES_PLATFORM=macos ./dotfiles doctor --only stow' "doctor"
 expect_ok 'DOTFILES_PLATFORM=macos ./dotfiles link' "relink"
 

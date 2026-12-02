@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# Layers: directories that mirror $HOME (common/, macos/, omarchy/, debian/,
-# hosts/<hostname>/), linked into $HOME with GNU Stow. A file lives in exactly
+# Layers: directories that mirror $HOME (common/, non-omarchy/, macos/, omarchy/,
+# debian/, hosts/<hostname>/), linked into $HOME with GNU Stow. A file lives in exactly
 # one layer; stow refuses overlaps.
 #
 # Before stow runs, every directory a layer contains is created as a real
@@ -16,6 +16,8 @@ SKEL="${DOTFILES_SKEL:-/etc/skel}"
 
 active_layers () {
 	echo common
+	# Configs Omarchy ships its own, integrated version of (tmux, btop)
+	[ "$PLATFORM" = omarchy ] || echo non-omarchy
 	case "$PLATFORM" in
 		macos | omarchy | debian) echo "$PLATFORM" ;;
 	esac

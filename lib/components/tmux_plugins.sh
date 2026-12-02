@@ -1,6 +1,7 @@
 # shellcheck shell=bash
-# tmux plugin manager + the plugins in common/.config/tmux/tmux.conf.
-component tmux_plugins all optional "tmux plugins"
+# tmux plugin manager + the plugins in non-omarchy/.config/tmux/tmux.conf.
+# Omarchy uses its own tmux config, without plugins.
+component tmux_plugins "macos debian" optional "tmux plugins"
 
 TPM_DIR="$HOME/.config/tmux/plugins/tpm"
 

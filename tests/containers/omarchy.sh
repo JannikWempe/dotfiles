@@ -55,7 +55,9 @@ expect_link .bashrc omarchy/.bashrc
 expect_link .aliases common/.aliases
 expect_link .config/git/config common/.config/git/config
 expect_link .config/git/platform.gitconfig omarchy/.config/git/platform.gitconfig
-expect_link .config/tmux/tmux.conf common/.config/tmux/tmux.conf
+expect_link .config/lazygit/config.yml common/.config/lazygit/config.yml
+expect_true '[ -f /home/u/.config/tmux/tmux.conf ] && [ ! -L /home/u/.config/tmux/tmux.conf ]' "Omarchy's own tmux.conf untouched"
+expect_true '[ ! -L /home/u/.config/btop/btop.conf ]' "btop.conf not linked on Omarchy"
 expect_link .config/omarchy/hooks/post-update.d/dotfiles-check omarchy/.config/omarchy/hooks/post-update.d/dotfiles-check
 expect_link .config/uwsm/env.d/20-docker-rootless omarchy/.config/uwsm/env.d/20-docker-rootless
 expect_link .config/nvim common/.config/nvim
@@ -64,7 +66,7 @@ expect_link .local/bin/dotfiles dotfiles
 expect_real_dir .config/tmux
 expect_real_dir .config/hypr
 expect_real_dir .config/omarchy/hooks/post-update.d
-expect_true 'ls /home/u/.bashrc.bak.* /home/u/.config/tmux/tmux.conf.bak.* /home/u/.config/nvim.bak.*/init.lua >/dev/null' "Omarchy's files backed up"
+expect_true 'ls /home/u/.bashrc.bak.* /home/u/.config/git/config.bak.* /home/u/.config/nvim.bak.*/init.lua >/dev/null' "Omarchy's files backed up"
 expect_true '[ -f /home/u/.gitconfig ] && [ ! -L /home/u/.gitconfig ]' "~/.gitconfig is machine-local"
 expect_true '[ -f /home/u/fzf-git.sh/fzf-git.sh ]' "fzf-git cloned"
 expect_true '[ -f /home/u/.config/hypr/hyprland.lua ] && [ ! -L /home/u/.config/hypr/hyprland.lua ]' "Omarchy's own hypr files untouched"
@@ -90,16 +92,16 @@ expect_ok './dotfiles doctor' "doctor passes"
 expect_out 'every file of common omarchy' "all links fine"
 
 step "an update's migration replaces a link (sed -i)"
-su - u -c 'sed -i "s/^set -g mouse on$/set -g mouse on # migrated/" ~/.config/tmux/tmux.conf'
+su - u -c 'sed -i "s/^disableStartupPopups: true$/disableStartupPopups: true # migrated/" ~/.config/lazygit/config.yml'
 expect_fail './dotfiles doctor' "doctor fails"
 expect_out 'replaced by a regular file' "doctor names the file"
-expect_out '+set -g mouse on # migrated' "doctor shows the diff"
+expect_out '+disableStartupPopups: true # migrated' "doctor shows the diff"
 expect_ok 'omarchy-hook post-update' "post-update hook runs"
 expect_out 'Check dotfiles' "hook ran dotfiles"
 expect_out 'replaced by a regular file' "hook reports it"
-expect_ok './dotfiles adopt ~/.config/tmux/tmux.conf && git diff --stat' "adopt the migrated version"
-expect_out 'tmux.conf *| *2 +-' "change is in the repo"
-expect_link .config/tmux/tmux.conf common/.config/tmux/tmux.conf
+expect_ok './dotfiles adopt ~/.config/lazygit/config.yml && git diff --stat' "adopt the migrated version"
+expect_out 'config.yml *| *2 +-' "change is in the repo"
+expect_link .config/lazygit/config.yml common/.config/lazygit/config.yml
 expect_ok './dotfiles doctor --only stow' "links fine again"
 su - u -c 'cd ~/dotfiles && git commit -qam adopt'
 
@@ -124,22 +126,22 @@ su - u -c 'cd ~/dotfiles && git add -A && git commit -qm hypr'
 
 step "a file in two layers"
 su - u -c 'cp ~/dotfiles/omarchy/.config/hypr/bindings.lua ~/dotfiles/common/.config/hypr/bindings.lua 2>/dev/null || (mkdir -p ~/dotfiles/common/.config/hypr && cp ~/dotfiles/omarchy/.config/hypr/bindings.lua ~/dotfiles/common/.config/hypr/)'
-su - u -c 'rm ~/.config/tmux/tmux.conf && echo "# from Omarchy" >~/.config/tmux/tmux.conf'
+su - u -c 'rm ~/.config/lazygit/config.yml && echo "# from Omarchy" >~/.config/lazygit/config.yml'
 # shellcheck disable=SC2034 # used in expect_true
 backups="$(find /home/u -name '*.bak.*' | wc -l)"
 expect_fail './dotfiles link' "link refuses"
-expect_true '[ ! -L /home/u/.config/tmux/tmux.conf ] && [ "$(cat /home/u/.config/tmux/tmux.conf)" = "# from Omarchy" ]' "a file moved aside is put back"
+expect_true '[ ! -L /home/u/.config/lazygit/config.yml ] && [ "$(cat /home/u/.config/lazygit/config.yml)" = "# from Omarchy" ]' "a file moved aside is put back"
 expect_true '[ "$(find /home/u -name "*.bak.*" | wc -l)" = "$backups" ]' "no backups left behind"
 expect_link .config/hypr/bindings.lua omarchy/.config/hypr/bindings.lua
 expect_fail './dotfiles doctor --only stow' "doctor fails"
 expect_out 'more than one layer' "doctor names the problem"
 su - u -c 'rm -r ~/dotfiles/common/.config/hypr'
-su - u -c 'rm ~/.config/tmux/tmux.conf'
+su - u -c 'rm ~/.config/lazygit/config.yml'
 
 step "a file removed from the repo"
-su - u -c 'cd ~/dotfiles && git rm -q common/.config/btop/btop.conf && git commit -qm rm'
+su - u -c 'cd ~/dotfiles && git rm -q common/.config/lazygit/config.yml && git commit -qm rm'
 expect_ok './dotfiles link' "link"
-expect_true '[ ! -e /home/u/.config/btop/btop.conf ] && [ ! -L /home/u/.config/btop/btop.conf ]' "stale link removed"
+expect_true '[ ! -e /home/u/.config/lazygit/config.yml ] && [ ! -L /home/u/.config/lazygit/config.yml ]' "stale link removed"
 
 step "packages"
 expect_ok './dotfiles package add tree' "package add"

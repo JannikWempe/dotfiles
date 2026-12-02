@@ -23,7 +23,8 @@ expect_true '[ ! -L /home/u/.zshrc ] && [ ! -e /home/u/.zshrc ]' "~/.zshrc gone"
 expect_link .bashrc debian/.bashrc
 expect_link .aliases common/.aliases
 expect_link .config/git/platform.gitconfig debian/.config/git/platform.gitconfig
-expect_link .config/tmux/tmux.conf common/.config/tmux/tmux.conf
+expect_link .config/tmux/tmux.conf non-omarchy/.config/tmux/tmux.conf
+expect_link .config/btop/btop.conf non-omarchy/.config/btop/btop.conf
 expect_real_dir .config/tmux
 expect_true '[ -f /home/u/.gitconfig ] && [ ! -L /home/u/.gitconfig ]' "~/.gitconfig is machine-local"
 expect_true '[ "$(getent passwd u | cut -d: -f7)" = /usr/bin/bash ] || [ "$(getent passwd u | cut -d: -f7)" = /bin/bash ]' "login shell is bash"
